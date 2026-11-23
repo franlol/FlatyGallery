@@ -689,6 +689,114 @@ end
 -------------------------------------------------------------------------------
 local PROFILES = { "Default", "Healer", "Tank", "PvP", "Leveling", "Raid 40", "Battlegrounds", "Arena" }
 
+-------------------------------------------------------------------------------
+-- Guided setup: Steps, live Tiles, Stage (in the window's side column), Mover
+-------------------------------------------------------------------------------
+local G = { step = "look", look = "flat", stageScale = 1, sample = "unit", x = 0, y = 120 }
+
+-- live tile: a small panel in the style it stands for
+local LOOKS = {
+    flat = function(box)
+        box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        box:SetBackdropColor(0.05, 0.05, 0.06, 0.95)
+        box:SetBackdropBorderColor(0.78, 0.61, 0.43, 1)
+    end,
+    glass = function(box)
+        box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        box:SetBackdropColor(0.12, 0.14, 0.2, 0.5)
+        box:SetBackdropBorderColor(1, 1, 1, 0.25)
+    end,
+    classic = function(box)
+        box:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, tile = true, tileSize = 16,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        box:SetBackdropColor(0, 0, 0, 0.9)
+        box:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+    end,
+}
+local function DrawLook(holder, value)
+    if not holder.box then
+        local box = CreateFrame("Frame", nil, holder, "BackdropTemplate")
+        box:SetPoint("TOPLEFT", 10, -10)
+        box:SetPoint("BOTTOMRIGHT", -10, 10)
+        box.name = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        box.name:SetPoint("TOPLEFT", 8, -8)
+        box.name:SetText("Flaty")
+        box.name:SetTextColor(0.78, 0.61, 0.43)
+        box.info = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        box.info:SetPoint("TOPLEFT", box.name, "BOTTOMLEFT", 0, -3)
+        box.info:SetText("Level 60 Warrior")
+        holder.box = box
+    end
+    LOOKS[value](holder.box)
+end
+
+-- the stage sample: a real game tooltip
+local stageTip
+local function ShowSample(body)
+    if not stageTip then
+        stageTip = CreateFrame("GameTooltip", "FlatyGalleryStageTip", body, "GameTooltipTemplate")
+    end
+    stageTip:SetOwner(body, "ANCHOR_NONE")
+    stageTip:ClearAllPoints()
+    stageTip:SetPoint("CENTER", body, "CENTER")
+    if G.sample == "unit" then
+        stageTip:SetUnit("player")
+    elseif G.sample == "item" then
+        stageTip:SetItemByID(6948)   -- Hearthstone
+    else
+        stageTip:SetSpellByID(8690)  -- Hearthstone (spell)
+    end
+    stageTip:SetScale(G.stageScale)
+    stageTip:Show()
+end
+
+local function BuildSetup(container)
+    local page = UI.Page(container, 2)
+    local function On(key) return function() return G.step == key end end
+    local ORDER = { "look", "size", "done" }
+    local function Go(delta)
+        for i, k in ipairs(ORDER) do
+            if k == G.step then
+                G.step = ORDER[math.max(1, math.min(#ORDER, i + delta))]
+                break
+            end
+        end
+        Log("Step", G.step)
+        UI.RefreshAll()
+    end
+
+    local c = page:Add(1, UI.Card(page.content, "Steps", "A first-run setup. Done steps can be clicked to go back."), 2)
+    c:Add(UI.Steps(c, { { "look", "Look" }, { "size", "Size" }, { "done", "Done" } },
+        function() return G.step end, function(v) G.step = v Log("Step", v) end, E()))
+    c:Add(UI.Tiles(c, "Live tiles", {
+        { "flat", "Flat" }, { "glass", "Glass" }, { "classic", "Classic" },
+    }, function() return G.look end, function(v) G.look = v Log("Look", v) end,
+        E({ width = 130, height = 64, draw = DrawLook, showIf = On("look") })))
+    c:Add(UI.Slider(c, "Sample scale", 0.6, 1.4, 0.05, function() return G.stageScale end,
+        function(v) G.stageScale = v Log("Sample scale", v) end, E({ format = UI.pct, showIf = On("size") })))
+    c:Add(UI.Note(c, "All set. A real setup saves here and closes.", { showIf = On("done") }))
+    c:Add(UI.Buttons(c, {
+        { "Back", function() Go(-1) end },
+        { "Next", function() Go(1) end, "accent" },
+    }, E()))
+
+    c = Card(page, 1, "Steps, free", "opts.free: every step can be clicked.")
+    c:Add(UI.Steps(c, { { "look", "Look" }, { "size", "Size" }, { "done", "Done" } },
+        function() return G.step end, function(v) G.step = v Log("Step", v) end, E({ free = true })))
+
+    c = Card(page, 2, "Mover", "Drag it, or use the arrow keys (Shift: 10 px). Escape or Enter finish.")
+    local mover = UI.Mover({
+        label = "Anchor", width = 180, height = 70, point = "BOTTOMRIGHT",
+        get = function() return G.x, G.y end,
+        set = function(x, y) G.x, G.y = x, y Log("Anchor", ("%d, %d"):format(x, y)) end,
+        onDone = function() Log("Mover", "done") end,
+    })
+    c:Add(UI.Buttons(c, { { "Move anchor", function() mover:Show() end } }, E()))
+
+    page:Layout()
+end
+
 local function BuildSplit(container)
     local left, right = UI.Split(container, 220)
     local profSel = 1
@@ -1084,6 +1192,21 @@ local function Open()
     win:AddNav("cards", "Cards", BuildCards)
     win:AddNav("sections", "Sections", BuildSections)
     win:AddNav("split", "Tabs and split", BuildSplit)
+    win:AddNav("setup", "Guided setup", BuildSetup)
+
+    -- side column with a stage, shown only on the Guided setup page
+    local side = win:AddSide(260, function() return win.current == "setup" end)
+    local stage = UI.Stage(side, {
+        tabs = { { "unit", "You" }, { "item", "Item" }, { "spell", "Spell" } },
+        onTab = function(key)
+            G.sample = key
+            Log("Sample", key)
+            UI.RefreshAll()
+        end,
+        refresh = ShowSample,
+    })
+    stage:SetAllPoints()
+    stage.tabs:Select(G.sample)
     win:AddSection("Media")
     win:AddNav("textures", "Textures", BuildTextures)
     win:AddNav("fonts", "Fonts", BuildFonts)
