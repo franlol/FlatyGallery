@@ -957,7 +957,9 @@ local function BuildSplit(container)
 
     local tabRow = c:Add(UI.Row(c, 26))
     local tabs = UI.Tabs(tabRow, {
-        { "general", "General" }, { "look", "Look" }, { "advanced", "Advanced" },
+        { "general", "General" }, { "look", "Look" },
+        -- the dot shows while "Debug messages" (in this tab) is on
+        { "advanced", "Advanced", dot = function() return S.swOff end },
     }, function(key)
         S.tab = key
         Log("Tab", key)
