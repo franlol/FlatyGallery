@@ -569,6 +569,148 @@ local function BuildLists(container)
 end
 
 -------------------------------------------------------------------------------
+-- Live: stats, progress, a live list (action, cells, flash, glow), the
+-- header indicator and a docked window
+-------------------------------------------------------------------------------
+local UNCOMMON, COMMON = { 0.12, 1, 0 }, { 1, 1, 1 }
+local DEAL_POOL = {
+    { "Black Lotus", 13468, UNCOMMON, 1, 55, 96 },
+    { "Elixir of the Mongoose", 13452, UNCOMMON, 5, 12, 34 },
+    { "Arcanite Bar", 12360, UNCOMMON, 1, 41, 78 },
+    { "Runecloth", 14047, COMMON, 20, 3, 6 },
+    { "Thorium Bar", 12359, COMMON, 20, 8, 14 },
+    { "Major Healing Potion", 13446, COMMON, 5, 4, 9 },
+    { "Felcloth", 14256, COMMON, 4, 6, 13 },
+}
+local live = { profit = 1240, deals = 18, spent = 3900, scan = 0.4, nextDeal = 1 }
+local deals = {}
+
+local function NewDeal()
+    local p = DEAL_POOL[live.nextDeal]
+    live.nextDeal = live.nextDeal % #DEAL_POOL + 1
+    table.insert(deals, 1, { name = p[1], id = p[2], q = p[3], stack = p[4], price = p[5], market = p[6] })
+    while #deals > 12 do table.remove(deals) end
+end
+for _ = 1, 5 do NewDeal() end
+deals[4].bought = true
+deals[5].gone = true
+
+local function OffPct(d) return math.floor((1 - d.price / d.market) * 100 + 0.5) end
+local function Profit(d) return math.floor((d.market * 0.95 - d.price) * d.stack + 0.5) end
+local function Gold(v) return v .. "g" end
+
+local function BuildLive(container)
+    local page = UI.Page(container, 2)
+    local stats, scan, ticker
+
+    local c = Card(page, 1, "Stats", "A changed value lights up and fades back.")
+    stats = c:Add(UI.Stats(c, {
+        { "Profit", function() return "+" .. Gold(live.profit) end, GOOD },
+        { "Deals bought", function() return tostring(live.deals) end },
+        { "Spent", function() return Gold(live.spent) end },
+    }, E()))
+
+    c = Card(page, 2, "Progress", "Slides forward, jumps back on a new run.")
+    scan = c:Add(UI.Progress(c, "Full scan", function()
+        return live.scan, ("%d%%"):format(live.scan * 100)
+    end, E()))
+    c:Add(UI.Progress(c, "Custom color", function() return 0.65, "65%" end, E({ color = GOOD })))
+    c:Add(UI.Buttons(c, {
+        { "Run", function()
+            if ticker then ticker:Cancel() end
+            live.scan = 0
+            scan.Refresh()
+            ticker = C_Timer.NewTicker(0.25, function(t)
+                live.scan = math.min(1, live.scan + 0.04)
+                scan.Refresh()
+                if live.scan >= 1 then t:Cancel() Log("Scan", "done") end
+            end)
+        end },
+    }, E()))
+
+    c = page:Add(1, UI.Card(page.content, "Live list",
+        "Name color, sub line, icon frame, cells, filled tag, action. New rows flash, the best one glows."), 2)
+    c:Add(UI.List(c, E({
+        items = function() return deals end,
+        label = function(d) return d.name end,
+        nameColor = function(d) return d.q end,
+        sub = function(d) return ("x%d · market %dg"):format(d.stack, d.market) end,
+        lead = "icon",
+        icon = function(d) return C_Item.GetItemIconByID(d.id) end,
+        iconSize = 24,
+        iconBorder = function(d) return d.q end,
+        rowHeight = 32,
+        rows = 6,
+        columns = { name = "Item", tag = "Off" },
+        cells = {
+            { "Price", 56, text = function(d) return Gold(d.price * d.stack) end },
+            { "Profit", 50, text = function(d) return d.gone and "" or "+" .. Gold(Profit(d)) end, color = GOOD },
+        },
+        tag = function(d)
+            local off = OffPct(d)
+            return "-" .. off .. "%", off >= 50 and UI.theme.accent or GOOD, off >= 50
+        end,
+        action = {
+            text = function(d) return d.gone and "Gone" or d.bought and "Bought" or "Buy" end,
+            style = function(d) return not (d.bought or d.gone) and "accent" or nil end,
+            enabled = function(d) return not (d.bought or d.gone) end,
+            onClick = function(_, d)
+                d.bought = true
+                live.profit, live.deals, live.spent = live.profit + Profit(d), live.deals + 1, live.spent + d.price * d.stack
+                Log("Bought", d.name)
+            end,
+        },
+        faded = function(d) return d.bought or d.gone end,
+        glow = function(d)
+            for _, x in ipairs(deals) do
+                if not (x.bought or x.gone) then return x == d and OffPct(d) >= 50 end
+            end
+        end,
+        flash = function() return true end,
+        tooltip = function(d, tip)
+            tip:SetItemByID(d.id)
+            tip:AddLine(" ")
+            tip:AddDoubleLine("Sell " .. d.stack .. " x " .. Gold(d.market), Gold(d.market * d.stack), 1, 1, 1, 1, 1, 1)
+            tip:AddDoubleLine("AH cut 5%", "-" .. Gold(d.market * d.stack * 0.05), 1, 1, 1, 1, 0.45, 0.35)
+            tip:AddDoubleLine("Cost", "-" .. Gold(d.price * d.stack), 1, 1, 1, 1, 0.45, 0.35)
+            tip:AddDoubleLine("Profit", "+" .. Gold(Profit(d)), 1, 1, 1, 0.42, 0.84, 0.42)
+        end,
+    })))
+    c:Add(UI.Buttons(c, {
+        { "New deal", function() NewDeal() Log("New deal", deals[1].name) UI.RefreshAll() end, "accent" },
+        { "Clear", function() wipe(deals) Log("Deals", "cleared") UI.RefreshAll() end, "danger", confirm = true },
+    }, E()))
+
+    -- header indicator and a docked panel
+    local panel
+    c = Card(page, 1, "Window parts", "An indicator in the header; a panel docked to this window.")
+    c:Add(UI.Buttons(c, {
+        { "Indicator", function()
+            live.ind = not live.ind
+            win:SetIndicator(live.ind and "Scanning" or nil, GOOD, true)
+            Log("Indicator", live.ind)
+        end },
+        { "Docked panel", function()
+            if not panel then
+                panel = UI.Window({ title = "Docked", width = 240, navWidth = 0, status = false })
+                panel:Dock(win)
+                panel:SetIndicator("Live", nil, true)
+                local p = UI.Page(panel.area, 1)
+                local pc = p:Add(1, UI.Card(p.content, "Beside the window"))
+                pc:Add(UI.Note(pc, "Moves with the gallery and keeps its height."))
+                p:Layout()
+            else
+                panel:SetShown(not panel:IsShown())
+            end
+            Log("Docked panel", panel:IsShown())
+        end },
+    }, E()))
+
+    page:Layout()
+    stats.Refresh()
+end
+
+-------------------------------------------------------------------------------
 -- Cards
 -------------------------------------------------------------------------------
 local function BuildCards(container)
@@ -1193,6 +1335,7 @@ local function Open()
     win:AddNav("sections", "Sections", BuildSections)
     win:AddNav("split", "Tabs and split", BuildSplit)
     win:AddNav("setup", "Guided setup", BuildSetup)
+    win:AddNav("live", "Live", BuildLive)
 
     -- side column with a stage, shown only on the Guided setup page
     local side = win:AddSide(260, function() return win.current == "setup" end)
