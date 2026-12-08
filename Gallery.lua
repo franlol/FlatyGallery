@@ -438,6 +438,22 @@ local function BuildLists(container)
         rows = 5,
     })))
 
+    -- indent: rows that are parts of the row above
+    local parts = {
+        { name = "Name" }, { name = "Status", joined = true }, { name = "Level" },
+        { name = "Race", joined = true }, { name = "Class", joined = true }, { name = "Guild" },
+    }
+    c = Card(page, 1, "Indent", "Joined rows sit in under the row they belong to.")
+    c:Add(UI.List(c, E({
+        items = function() return parts end,
+        label = function(d) return d.name end,
+        indent = function(d) return d.joined and 1 or 0 end,
+        checked = function() return true end,
+        onCheck = function(d, v) Log(d.name, v) end,
+        onReorder = function(from, to) Move(parts, from, to) Log("Moved", from .. " -> " .. to) end,
+        rows = 6,
+    })))
+
     -- check boxes + swatch + tag + columns + scroll
     local ind = {}
     for i, d in ipairs(LIST.indicators) do ind[i] = { name = d[1], kind = d[2], color = d[3], on = i % 4 ~= 0 } end
