@@ -443,14 +443,25 @@ local function BuildLists(container)
         { name = "Name" }, { name = "Status", joined = true }, { name = "Level" },
         { name = "Race", joined = true }, { name = "Class", joined = true }, { name = "Guild" },
     }
-    c = Card(page, 1, "Indent", "Joined rows sit in under the row they belong to.")
+    c = Card(page, 1, "Indent and drop on", "Drop a row on another to join it; between rows to split it.")
     c:Add(UI.List(c, E({
         items = function() return parts end,
         label = function(d) return d.name end,
         indent = function(d) return d.joined and 1 or 0 end,
         checked = function() return true end,
         onCheck = function(d, v) Log(d.name, v) end,
-        onReorder = function(from, to) Move(parts, from, to) Log("Moved", from .. " -> " .. to) end,
+        onReorder = function(from, to)
+            Move(parts, from, to)
+            parts[to].joined = false
+            Log("Moved", from .. " -> " .. to)
+        end,
+        onDropOn = function(from, to)
+            local d = table.remove(parts, from)
+            if to > from then to = to - 1 end
+            table.insert(parts, to + 1, d)
+            d.joined = true
+            Log("Joined", d.name .. " -> " .. parts[to].name)
+        end,
         rows = 6,
     })))
 
