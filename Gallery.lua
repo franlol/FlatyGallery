@@ -615,7 +615,7 @@ local deals = {}
 local function NewDeal()
     local p = DEAL_POOL[live.nextDeal]
     live.nextDeal = live.nextDeal % #DEAL_POOL + 1
-    table.insert(deals, 1, { name = p[1], id = p[2], q = p[3], stack = p[4], price = p[5], market = p[6] })
+    table.insert(deals, 1, { name = p[1], id = p[2], q = p[3], stack = p[4], price = p[5], market = p[6], t = GetTime() })
     while #deals > 12 do table.remove(deals) end
 end
 for _ = 1, 5 do NewDeal() end
@@ -772,6 +772,73 @@ local function BuildLive(container)
             Log("Chart", #walk.pts / 2 .. " points")
         end },
     }, E()))
+
+    -- the best deal big, one button that never moves, and tiles to watch
+    local function Best()
+        for _, d in ipairs(deals) do
+            if not (d.bought or d.gone) then return d end
+        end
+    end
+    c = page:Add(1, UI.Card(page.content, "Spotlight, big button, tiles",
+        "The best deal shown big with a bar that empties; the button lights up while there is one. Tiles glow on a deal."), 2)
+    c:Add(UI.Spotlight(c, function()
+        local d = Best()
+        if not d then return nil end
+        return {
+            icon = C_Item.GetItemIconByID(d.id), iconBorder = d.q,
+            title = d.name, titleColor = d.q,
+            line1 = ("%d x %s"):format(d.stack, Gold(d.price)),
+            line2 = "market " .. Gold(d.market),
+            value = "-" .. OffPct(d) .. "%", valueColor = GOOD,
+            sub = "+" .. Gold(Profit(d)), subColor = GOOD,
+            border = GOOD,
+            timer = { start = d.t, length = 1.5 }, timerColor = GOOD,
+        }
+    end, E({ empty = "Waiting for a deal", emptySub = "Press New deal in the Live list." })))
+    c:Add(UI.BigButton(c, E({
+        text = function()
+            local d = Best()
+            return d and ("Buy %d for %s"):format(d.stack, Gold(d.price * d.stack)) or "Waiting for a deal"
+        end,
+        key = function() return "SPACE" end,
+        hot = function() return Best() ~= nil end,
+        enabled = function() return Best() ~= nil end,
+        onClick = function()
+            local d = Best()
+            if not d then return end
+            d.bought = true
+            live.profit, live.deals, live.spent = live.profit + Profit(d), live.deals + 1, live.spent + d.price * d.stack
+            Log("Bought", d.name)
+            UI.RefreshAll()
+        end,
+    })))
+    c:Add(UI.TileGrid(c, E({
+        columns = 3,
+        tileHeight = 72,
+        rows = 2,
+        items = function() return deals end,
+        icon = function(d) return C_Item.GetItemIconByID(d.id) end,
+        iconBorder = function(d) return d.q end,
+        title = function(d) return d.name end,
+        titleColor = function(d) return d.q end,
+        value = function(d) return Gold(d.price) end,
+        tag = function(d)
+            if d == Best() then return "DEAL -" .. OffPct(d) .. "%", GOOD, true end
+            return d.id % 2 == 0 and "Falling 6%" or "Steady", d.id % 2 == 0 and GOOD or UI.theme.muted
+        end,
+        chart = function(d)
+            local pts, v = {}, d.market
+            for i = 0, 30 do
+                v = v + math.sin(i / 4 + d.id) * d.market * 0.04
+                pts[#pts + 1], pts[#pts + 2] = i, v
+            end
+            return { series = { { pts = pts, fill = 0.12, color = d == Best() and GOOD or UI.theme.muted } } }
+        end,
+        border = function(d) return d == Best() and GOOD or nil end,
+        glow = function(d) return d == Best() and GOOD or nil end,
+        onClick = function(d) Log("Tile", d.name) end,
+        empty = "Press New deal in the Live list.",
+    })))
 
     -- header indicator and a docked panel
     local panel
