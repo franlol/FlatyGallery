@@ -762,6 +762,9 @@ local function BuildLive(container)
                 end
                 return { series = { { pts = pts, width = 1.5, color = UI.theme.accent } } }
             end },
+            { "Change", 44, text = function(d) return (d.id % 7 + 2) .. "%" end,
+                color = function(d) return d.id % 2 == 0 and GOOD or UI.theme.danger end,
+                arrow = function(d) return d.id % 2 == 0 and "down" or "up" end },
         },
         empty = "Press New deal above.",
     })))
@@ -824,7 +827,8 @@ local function BuildLive(container)
         value = function(d) return Gold(d.price) end,
         tag = function(d)
             if d == Best() then return "DEAL -" .. OffPct(d) .. "%", GOOD, true end
-            return d.id % 2 == 0 and "Falling 6%" or "Steady", d.id % 2 == 0 and GOOD or UI.theme.muted
+            if d.id % 2 == 0 then return "Falling 6%", GOOD, false, "down" end
+            return "Steady", UI.theme.muted
         end,
         chart = function(d)
             local pts, v = {}, d.market
