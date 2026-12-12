@@ -817,7 +817,7 @@ local function BuildLive(container)
     })))
     c:Add(UI.TileGrid(c, E({
         columns = 3,
-        tileHeight = 72,
+        tileHeight = 96,
         rows = 2,
         items = function() return deals end,
         icon = function(d) return C_Item.GetItemIconByID(d.id) end,
