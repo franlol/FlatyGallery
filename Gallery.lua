@@ -708,6 +708,71 @@ local function BuildLive(container)
         { "Clear", function() wipe(deals) Log("Deals", "cleared") UI.RefreshAll() end, "danger", confirm = true },
     }, E()))
 
+    -- charts: a price with a pause, a deal line and purchases; a total that
+    -- goes negative; small trends in list rows
+    local walk = { pts = {}, buys = {} }
+    local function Step()
+        local n = #walk.pts
+        local t = n > 0 and walk.pts[n - 1] + 30 or 0
+        if n > 0 and #walk.pts % 40 == 0 then t = t + 600 end   -- a pause: the gap
+        local last = n > 0 and walk.pts[n] or 500000
+        local v = math.max(200000, last + (math.random() - 0.52) * 30000)
+        if math.random() < 0.04 then v = 380000 walk.buys[#walk.buys + 1] = { t, v } end
+        walk.pts[n + 1], walk.pts[n + 2] = t, v
+    end
+    for _ = 1, 240 do Step() end
+    local function Since(x0, x1)
+        local m = math.floor((x1 - x0) / 60)
+        return { { x0, "-" .. m .. " min" }, { x1, "now" } }
+    end
+    c = page:Add(1, UI.Card(page.content, "Charts",
+        "Hover follows the first line. A gap where the points stop for a while."), 2)
+    local price = c:Add(UI.Chart(c, function()
+        return {
+            series = { { pts = walk.pts, gap = 300 } },
+            lines = { { 400000, color = GOOD, dash = true, below = 0.07 } },
+            marks = walk.buys,
+        }
+    end, E({
+        yFormat = function(v) return ("%dg"):format(v / 10000) end,
+        xLabels = Since,
+        tooltip = function(tip, x, y)
+            tip:AddLine(("%.1fg"):format(y / 10000), 1, 1, 1)
+            tip:AddLine(("%d min ago"):format((walk.pts[#walk.pts - 1] - x) / 60), 0.6, 0.6, 0.65)
+        end,
+    })))
+    local total = {}
+    for i = 0, 60 do total[#total + 1] = i total[#total + 1] = math.sin(i / 8) * 400 + i * 6 - 120 end
+    c:Add(UI.Chart(c, function()
+        return { series = { { pts = total, color = GOOD, down = UI.theme.danger, fill = 0.16 } },
+            lines = { { 0, color = UI.theme.cardBorder } } }
+    end, E({ height = 100, yFormat = function(v) return ("%+dg"):format(v) end })))
+    c:Add(UI.List(c, E({
+        items = function() return deals end,
+        label = function(d) return d.name end,
+        nameColor = function(d) return d.q end,
+        rowHeight = 26,
+        rows = 3,
+        cells = {
+            { "Trend", 72, chart = function(d)
+                local pts, v = {}, d.market
+                for i = 0, 30 do
+                    v = v + math.sin(i / 4 + d.id) * d.market * 0.04
+                    pts[#pts + 1], pts[#pts + 2] = i, v
+                end
+                return { series = { { pts = pts, width = 1.5, color = UI.theme.accent } } }
+            end },
+        },
+        empty = "Press New deal above.",
+    })))
+    c:Add(UI.Buttons(c, {
+        { "Add points", function()
+            for _ = 1, 10 do Step() end
+            price.Refresh()
+            Log("Chart", #walk.pts / 2 .. " points")
+        end },
+    }, E()))
+
     -- header indicator and a docked panel
     local panel
     c = Card(page, 1, "Window parts", "An indicator in the header; a panel docked to this window.")
