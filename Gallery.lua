@@ -20,6 +20,7 @@ local S = {
     bar = "Interface\\TargetingFrame\\UI-StatusBar", fromFn = 1,
     unknown = "Interface\\AddOns\\MyAddon\\Media\\MyBar.tga",
     nameEnter = "Flaty", nameBlur = "", plain = "", locked = "Read only",
+    keyMain = "SPACE", keyAlt = nil, keyLocked = "SHIFT-B",
     color = { r = 0.27, g = 0.75, b = 0.45, a = 0.8 },
     colorSolid = { r = 1, g = 0.82, b = 0, a = 1 },
     colorLocked = { r = 0.4, g = 0.6, b = 1, a = 1 },
@@ -337,6 +338,11 @@ local function BuildText(container)
         E({ saveOnBlur = true })))
     c:Add(UI.Input(c, nil, Get("plain"), Set("plain", "Input"), E()))
     c:Add(UI.Input(c, "Disabled", Get("locked"), Set("locked", "Input"), Off()))
+
+    c = Card(page, 1, "Key binding", "Click, then press a key (Alt, Ctrl, Shift count; side mouse buttons too). Escape or a click cancels, x clears.")
+    c:Add(UI.KeyBind(c, "Key", Get("keyMain"), Set("keyMain", "Key"), E()))
+    c:Add(UI.KeyBind(c, "Alternative key (none set)", Get("keyAlt"), Set("keyAlt", "Key"), E()))
+    c:Add(UI.KeyBind(c, "Disabled", Get("keyLocked"), Set("keyLocked", "Key"), Off()))
 
     c = Card(page, 1, "Search box", "Hint while empty, x clears it, filters on every key.")
     local result
