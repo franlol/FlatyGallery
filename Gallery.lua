@@ -656,7 +656,7 @@ local function BuildLive(container)
     }, E()))
 
     c = page:Add(1, UI.Card(page.content, "Live list",
-        "Name color, sub line, icon frame, cells, filled tag, action. New rows flash, the best one glows."), 2)
+        "Name color, sub line, icon frame, cells, filled tag, action. New rows flash, the best one glows. Shift-click a row: its item into the open chat."), 2)
     c:Add(UI.List(c, E({
         items = function() return deals end,
         label = function(d) return d.name end,
@@ -664,6 +664,7 @@ local function BuildLive(container)
         sub = function(d) return ("x%d · market %dg"):format(d.stack, d.market) end,
         lead = "icon",
         icon = function(d) return C_Item.GetItemIconByID(d.id) end,
+        link = function(d) return select(2, C_Item.GetItemInfo(d.id)) end,
         iconSize = 24,
         iconBorder = function(d) return d.q end,
         rowHeight = 32,
