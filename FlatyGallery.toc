@@ -4,5 +4,7 @@
 ## Author: franlol
 ## Version: dev
 ## Dependencies: LibFlatyUI-1.0
+## SavedVariables: FlatyGalleryBenchDB
 
+Bench.lua
 Gallery.lua

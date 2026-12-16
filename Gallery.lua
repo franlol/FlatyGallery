@@ -1,7 +1,9 @@
 -------------------------------------------------------------------------------
 -- Flaty Gallery: every LibFlatyUI component in every state. /flaty
 -- Nothing is saved; the status line shows the last value changed.
+-- /flaty bench [label]: the performance bench (Bench.lua)
 -------------------------------------------------------------------------------
+local _, ns = ...
 local UI = LibStub("LibFlatyUI-1.0"):New()
 UI.OnChange = function() UI.RefreshAll() end
 
@@ -1543,7 +1545,12 @@ local SPANISH = {
 }
 UI.Translate(setmetatable({}, { __index = function(_, en) return S.spanish and SPANISH[en] or en end }))
 
-local function Open()
+local function Open(msg)
+    local cmd, rest = strtrim(msg or ""):match("^(%S*)%s*(.-)$")
+    if cmd == "bench" then
+        ns.Bench(rest)
+        return
+    end
     if win then
         win:Toggle()
         return
