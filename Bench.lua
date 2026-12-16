@@ -23,8 +23,9 @@ local function Time(n, fn)
     return t[math.ceil(n / 2)]
 end
 
--- KB of Lua memory fn leaves behind (after a full collection)
+-- KB of Lua memory fn leaves behind (after full collections)
 local function Memory(fn)
+    collectgarbage("collect")
     collectgarbage("collect")
     local before = collectgarbage("count")
     fn()
@@ -39,7 +40,10 @@ local function Run(label)
     end
     local out = {}
     local UI
-    out.newKB = Memory(function() UI = lib:New() end)
+    -- per instance, over 5 kept alive (one alone is lost in the noise)
+    local kept = {}
+    out.newKB = Memory(function() for i = 1, 5 do kept[i] = lib:New() end end) / 5
+    UI = kept[1]
     UI.OnChange = function() UI.RefreshAll() end
 
     local v = { check = true, slider = 5, drop = "b", text = "x" }
