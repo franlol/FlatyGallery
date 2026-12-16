@@ -1109,6 +1109,56 @@ local function BuildSetup(container)
     page:Layout()
 end
 
+-------------------------------------------------------------------------------
+-- Profiles: the standard profile page, on profiles kept in memory
+-------------------------------------------------------------------------------
+local P = {
+    current = "Default",
+    list = { Default = { scale = 1, color = "green" }, Raid = { scale = 0.8, color = "blue" } },
+    perSpec = false,
+}
+
+local function BuildProfiles(container)
+    local page = UI.Page(container, 2)
+    local function Names()
+        local out = {}
+        for name in pairs(P.list) do out[#out + 1] = name end
+        table.sort(out)
+        return out
+    end
+    local function Copy(t)
+        local c = {}
+        for k, v in pairs(t) do c[k] = v end
+        return c
+    end
+    UI.ProfileCards(page, {
+        names = Names,
+        current = function() return P.current end,
+        use = function(name)
+            P.list[name] = P.list[name] or { scale = 1, color = "green" }
+            P.current = name
+            Log("Profile in use", name)
+        end,
+        copy = function(from) P.list[P.current] = Copy(P.list[from]) Log("Copied from", from) end,
+        reset = function() P.list[P.current] = { scale = 1, color = "green" } Log("Reset", P.current) end,
+        delete = function(name) P.list[name] = nil Log("Deleted", name) end,
+        rows = function(card)
+            card:Add(UI.Check(card, "Profile per spec", function() return P.perSpec end,
+                function(v) P.perSpec = v Log("Profile per spec", v) end, E()))
+        end,
+        share = {
+            tag = "FLATY1", name = "Flaty Gallery",
+            get = function() return P.list[P.current] end,
+            set = function(t)
+                if type(t.scale) ~= "number" then return false, "No scale in this profile." end
+                P.list[P.current] = t
+                Log("Imported", P.current)
+            end,
+        },
+    })
+    page:Layout()
+end
+
 local function BuildSplit(container)
     local left, right = UI.Split(container, 220)
     local profSel = 1
@@ -1470,10 +1520,39 @@ end
 -------------------------------------------------------------------------------
 -- Window
 -------------------------------------------------------------------------------
-local STRINGS = {
-    en = { confirm = "Click again to confirm", search = "Search...", accept = "Accept", cancel = "Cancel" },
-    es = { confirm = "Haz clic otra vez para confirmar", search = "Buscar...", accept = "Aceptar", cancel = "Cancelar" },
+-- the library's texts in Spanish while "Español" is on (UI.Translate)
+local SPANISH = {
+    ["Click again to confirm"] = "Haz clic otra vez para confirmar",
+    ["Search..."] = "Buscar...",
+    ["Accept"] = "Aceptar",
+    ["Cancel"] = "Cancelar",
+    ["Reset"] = "Restablecer",
+    ["None"] = "Ninguno",
+    ["Press a key"] = "Pulsa una tecla",
+    ["Not bound"] = "Sin asignar",
+    ["This character"] = "Este personaje",
+    ["Each character uses one profile. Several characters can share it."] = "Cada personaje usa un perfil. Varios personajes pueden compartirlo.",
+    ["Profile in use"] = "Perfil en uso",
+    ["New profile"] = "Nuevo perfil",
+    ["Type a name and press Enter: a new profile with the default settings."] = "Escribe un nombre y pulsa Intro: un perfil nuevo con la configuración por defecto.",
+    ["Copy and reset"] = "Copiar y restablecer",
+    ["Copy from"] = "Copiar de",
+    ["Copy"] = "Copiar",
+    ["This replaces every setting of the profile in use. Continue?"] = "Esto sustituye toda la configuración del perfil en uso. ¿Continuar?",
+    ["Reset this profile"] = "Restablecer este perfil",
+    ["Delete profile"] = "Borrar perfil",
+    ["Delete"] = "Borrar",
+    ["Delete the profile \"%s\"?"] = "¿Borrar el perfil \"%s\"?",
+    ["Share"] = "Compartir",
+    ["Export this profile as text, or paste one to import it."] = "Exporta este perfil como texto, o pega uno para importarlo.",
+    ["Export"] = "Exportar",
+    ["Import"] = "Importar",
+    ["Copied to the box: press Ctrl+C."] = "Copiado en el cuadro: pulsa Ctrl+C.",
+    ["Profile imported."] = "Perfil importado.",
+    ["This is not a %s profile."] = "Esto no es un perfil de %s.",
+    ["The text is damaged."] = "El texto está dañado.",
 }
+UI.Translate(setmetatable({}, { __index = function(_, en) return S.spanish and SPANISH[en] or en end }))
 
 local function Open()
     if win then
@@ -1485,7 +1564,6 @@ local function Open()
     win:SetSubtitle("Every LibFlatyUI component and state")
     win:AddHeaderButton("Español", function()
         S.spanish = not S.spanish
-        for k, v in pairs(S.spanish and STRINGS.es or STRINGS.en) do UI.strings[k] = v end
         Log("Library texts", S.spanish and "Spanish" or "English")
         UI.RefreshAll()
     end, function() return S.spanish end, "Library texts (confirm, accept, cancel) in Spanish.")
@@ -1508,6 +1586,7 @@ local function Open()
     win:AddNav("split", "Tabs and split", BuildSplit)
     win:AddNav("setup", "Guided setup", BuildSetup)
     win:AddNav("live", "Live", BuildLive)
+    win:AddNav("profiles", "Profiles", BuildProfiles)
 
     -- side column with a stage, shown only on the Guided setup page
     local side = win:AddSide(260, function() return win.current == "setup" end)
