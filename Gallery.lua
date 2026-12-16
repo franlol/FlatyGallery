@@ -1110,51 +1110,31 @@ local function BuildSetup(container)
 end
 
 -------------------------------------------------------------------------------
--- Profiles: the standard profile page, on profiles kept in memory
+-- Profiles: the standard profile page on a lib.Profiles store, kept in
+-- memory (an addon gives its saved table instead)
 -------------------------------------------------------------------------------
-local P = {
-    current = "Default",
-    list = { Default = { scale = 1, color = "green" }, Raid = { scale = 0.8, color = "blue" } },
-    perSpec = false,
+local profileDB = {
+    profiles = { Default = { scale = 1, color = "green" }, Raid = { scale = 0.8, color = "blue" } },
 }
+local store
 
 local function BuildProfiles(container)
     local page = UI.Page(container, 2)
-    local function Names()
-        local out = {}
-        for name in pairs(P.list) do out[#out + 1] = name end
-        table.sort(out)
-        return out
-    end
-    local function Copy(t)
-        local c = {}
-        for k, v in pairs(t) do c[k] = v end
-        return c
-    end
+    store = store or LibStub("LibFlatyUI-1.0").Profiles(profileDB, {
+        bySpec = true,
+        complete = function(p)
+            p.scale = p.scale or 1
+            p.color = p.color or "green"
+        end,
+        loaded = function(_, name) Log("Profile in use", name) end,
+    })
     UI.ProfileCards(page, {
-        names = Names,
-        current = function() return P.current end,
-        use = function(name)
-            P.list[name] = P.list[name] or { scale = 1, color = "green" }
-            P.current = name
-            Log("Profile in use", name)
-        end,
-        copy = function(from) P.list[P.current] = Copy(P.list[from]) Log("Copied from", from) end,
-        reset = function() P.list[P.current] = { scale = 1, color = "green" } Log("Reset", P.current) end,
-        delete = function(name) P.list[name] = nil Log("Deleted", name) end,
-        rows = function(card)
-            card:Add(UI.Check(card, "Profile per spec", function() return P.perSpec end,
-                function(v) P.perSpec = v Log("Profile per spec", v) end, E()))
-        end,
-        share = {
-            tag = "FLATY1", name = "Flaty Gallery",
-            get = function() return P.list[P.current] end,
-            set = function(t)
-                if type(t.scale) ~= "number" then return false, "No scale in this profile." end
-                P.list[P.current] = t
-                Log("Imported", P.current)
-            end,
-        },
+        store = store,
+        -- set given here wins over the store's: it can refuse a profile
+        share = { tag = "FLATY1", name = "Flaty Gallery", set = function(t)
+            if type(t.scale) ~= "number" then return false, "No scale in this profile." end
+            store:Replace(t)
+        end },
     })
     -- the General page's "Addon" card; a stand-in for UI.MinimapButton's object
     local icon = { shown = true }
