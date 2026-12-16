@@ -1156,6 +1156,15 @@ local function BuildProfiles(container)
             end,
         },
     })
+    -- the General page's "Addon" card; a stand-in for UI.MinimapButton's object
+    local icon = { shown = true }
+    function icon:IsShown() return self.shown end
+    function icon:SetShown(on) self.shown = on Log("Minimap button", on) end
+    UI.AddonCard(page, 2, {
+        minimap = icon,
+        language = { get = function() return S.spanish and "esES" or "enUS" end,
+            set = function(v) S.spanish = v == "esES" Log("Language", v) end },
+    })
     page:Layout()
 end
 
