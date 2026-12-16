@@ -1559,7 +1559,7 @@ local function Open()
         win:Toggle()
         return
     end
-    win = UI.Window({ name = "FlatyGalleryWindow", title = "Flaty Gallery", version = LibStub.minors["LibFlatyUI-1.0"], alignNav = true,
+    win = UI.Window({ name = "FlatyGalleryWindow", title = "Flaty Gallery", version = LibStub.minors["LibFlatyUI-1.0"],
         width = 1000, height = 680 })
     win:SetSubtitle("Every LibFlatyUI component and state")
     win:AddHeaderButton("Español", function()
